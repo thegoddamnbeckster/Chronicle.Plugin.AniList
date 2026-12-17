@@ -47,6 +47,9 @@ public class AniListProviderTests
     [InlineData("")]
     [InlineData("tt0903747")]
     [InlineData("show:abc")]
+    [InlineData("99999999999")]                              // too large for an id: refused, not an OverflowException
+    [InlineData("show:1/season:99999999999")]
+    [InlineData("https://anilist.co/anime/99999999999/")]
     public void SomethingThatIsNotAnAniListId_IsRefused(string text) =>
         Assert.Null(AniListMetadataProvider.ParseId(text));
 

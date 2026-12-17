@@ -548,22 +548,27 @@ public sealed class AniListMetadataProvider : IMetadataProvider, IDisposable
     private static readonly Regex AniListUrl = new(@"anilist\.co/anime/(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex MalUrl     = new(@"myanimelist\.net/anime/(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    // A number too long for an int (someone pasted a wrong id) is no id, not an OverflowException.
+    private static int? Num(string digits) => int.TryParse(digits, out var n) ? n : null;
+
     internal static ParsedId? ParseId(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         value = value.Trim();
 
-        if (AniListUrl.Match(value) is { Success: true } a) return new ParsedId(int.Parse(a.Groups[1].Value), null, null, false);
-        if (MalUrl.Match(value) is { Success: true } mu) return new ParsedId(int.Parse(mu.Groups[1].Value), null, null, true);
+        if (AniListUrl.Match(value) is { Success: true } a) return Num(a.Groups[1].Value) is { } aid ? new ParsedId(aid, null, null, false) : null;
+        if (MalUrl.Match(value) is { Success: true } mu) return Num(mu.Groups[1].Value) is { } mid ? new ParsedId(mid, null, null, true) : null;
         if (value.StartsWith("mal:", StringComparison.OrdinalIgnoreCase) && int.TryParse(value[4..], out var mal))
             return new ParsedId(mal, null, null, true);
 
         var m = IdPattern.Match(value);
-        if (!m.Success) return null;
+        if (!m.Success || Num(m.Groups[1].Value) is not { } id) return null;
+        int? season = m.Groups[2].Success ? Num(m.Groups[2].Value) : null, episode = m.Groups[3].Success ? Num(m.Groups[3].Value) : null;
+        if ((m.Groups[2].Success && season is null) || (m.Groups[3].Success && episode is null)) return null;
         return new ParsedId(
-            int.Parse(m.Groups[1].Value),
-            m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : null,
-            m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : null,
+            id,
+            season,
+            episode,
             false,
             value.StartsWith("movie:", StringComparison.OrdinalIgnoreCase));
     }
